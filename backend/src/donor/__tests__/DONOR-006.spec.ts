@@ -118,7 +118,13 @@ describe('DONOR-006 DonorService.updateSlotStatus', () => {
   });
 
   it('UTCID15 status outside slot statuses (defect)', async () => {
-    // expected: status must be one of PENDING, CONFIRMED, COMPLETED, CANCELLED, NO_SHOW
+    // expected: status must be one of PENDING, CONFIRMED, ARRIVED, EXAMINED_PASSED, EXAMINED_FAILED, COMPLETED, CANCELLED, NO_SHOW
     await expect(vRun({ ...vBase, status: 'FOO' })).rejects.toBeInstanceOf(DtoBadRequest);
+  });
+
+  it('UTCID16 ARRIVED, EXAMINED_PASSED, EXAMINED_FAILED accepted', async () => {
+    for (const st of ['ARRIVED', 'EXAMINED_PASSED', 'EXAMINED_FAILED']) {
+      await expect(vRun({ ...vBase, status: st })).resolves.toEqual(expect.objectContaining({ status: st }));
+    }
   });
 });

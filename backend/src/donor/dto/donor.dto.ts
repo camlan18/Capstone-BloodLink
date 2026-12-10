@@ -46,11 +46,11 @@ export class BookDonationSlotDto {
  * DTO cập nhật trạng thái một lượt đặt lịch hiến máu (COMPLETED, CANCELLED, NO_SHOW,...).
  */
 export class UpdateSlotStatusDto {
-  @ApiProperty({ example: 'COMPLETED', description: 'Trạng thái slot hiến máu (VD: COMPLETED, CANCELLED)' })
+  @ApiProperty({ example: 'COMPLETED', description: 'Trạng thái slot hiến máu (VD: PENDING, CONFIRMED, ARRIVED, EXAMINED_PASSED, EXAMINED_FAILED, COMPLETED, CANCELLED, NO_SHOW)' })
   @IsString()
   @IsNotEmpty()
-  @IsIn(['PENDING', 'CONFIRMED', 'COMPLETED', 'CANCELLED', 'NO_SHOW'])
-  status: string; // VD: 'COMPLETED', 'CANCELLED'
+  @IsIn(['PENDING', 'CONFIRMED', 'ARRIVED', 'EXAMINED_PASSED', 'EXAMINED_FAILED', 'COMPLETED', 'CANCELLED', 'NO_SHOW'])
+  status: string; // VD: 'ARRIVED', 'COMPLETED', 'CANCELLED'
 
   @ApiProperty({ example: 'Huyết áp cao', description: 'Ghi chú thêm', required: false })
   @IsString()

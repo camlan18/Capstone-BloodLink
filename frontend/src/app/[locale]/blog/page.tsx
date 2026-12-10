@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { BookOpen, Search, Eye, Calendar, ArrowRight, Filter, ChevronLeft, ChevronRight, X, Grid, List } from 'lucide-react';
 import { Link } from '@/i18n/routing';
+import { useTranslations } from 'next-intl';
 
 // Skeleton Component
 /** Khung xương giả lập (skeleton) khi đang tải danh sách thẻ bài viết blog. */
@@ -38,6 +39,7 @@ const BlogCardSkeleton = () => (
  * Trang danh sách bài viết blog công khai hỗ trợ lọc chuyên mục, tìm kiếm, sắp xếp và phân trang.
  */
 export default function BlogPage() {
+  const t = useTranslations('Blog');
   const [documents, setDocuments] = useState<BlogPost[]>([]);
   const [categories, setCategories] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);

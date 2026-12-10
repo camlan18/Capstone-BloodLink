@@ -42,6 +42,7 @@ export interface DonorProfile {
   phone_number: string;
   address: string;
   total_donations: number;
+  total_volume?: number;
   last_donation_date?: string;
   next_eligible_date?: string;
   is_eligible: boolean;

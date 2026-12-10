@@ -37,11 +37,11 @@ interface FacilityOnMap {
 
 /** Trả về bộ class màu badge và chấm trạng thái theo mã mức độ khẩn cấp. */
 const getUrgencyStyle = (code?: string) => {
-  if (!code) return { bg: 'bg-slate-100', text: 'text-slate-500', border: 'border-slate-200', dot: 'bg-slate-400' };
+  if (!code) return { bg: 'bg-slate-100', text: 'text-slate-500', border: 'border-slate-200', dot: 'bg-slate-400', label: 'Thường' };
   const c = code.toUpperCase();
-  if (c === 'CRITICAL') return { bg: 'bg-red-50', text: 'text-red-700', border: 'border-red-200', dot: 'bg-red-500' };
-  if (c === 'URGENT' || c === 'HIGH') return { bg: 'bg-amber-50', text: 'text-amber-700', border: 'border-amber-200', dot: 'bg-amber-500' };
-  return { bg: 'bg-blue-50', text: 'text-blue-600', border: 'border-blue-200', dot: 'bg-blue-500' };
+  if (c === 'CRITICAL') return { bg: 'bg-red-50', text: 'text-red-700', border: 'border-red-200', dot: 'bg-red-500', label: 'Nguy kịch' };
+  if (c === 'URGENT' || c === 'HIGH') return { bg: 'bg-amber-50', text: 'text-amber-700', border: 'border-amber-200', dot: 'bg-amber-500', label: 'Khẩn cấp' };
+  return { bg: 'bg-blue-50', text: 'text-blue-600', border: 'border-blue-200', dot: 'bg-blue-500', label: 'Bình thường' };
 };
 
 // Haversine formula to calculate distance between two coordinates in km

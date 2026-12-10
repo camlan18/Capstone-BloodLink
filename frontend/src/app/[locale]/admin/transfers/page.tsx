@@ -397,7 +397,7 @@ export default function AdminTransfersPage() {
     ];
 
     // B1: Xác định vai trò người dùng hiện tại đối với từng phiếu (Admin / bên gửi / bên nhận)
-    const isAdmin = currentUser?.role?.role_code === 'ADMIN' || currentUser?.role === 'ADMIN';
+    const isAdmin = currentUser?.role?.role_code === 'ADMIN' || (currentUser as any)?.role === 'ADMIN';
     const isSender = isAdmin || (currentUser?.facility_id === item.from_facility_id);
     const isReceiver = isAdmin || (currentUser?.facility_id === item.to_facility_id);
 
@@ -512,7 +512,7 @@ export default function AdminTransfersPage() {
           toolbarFilters={
             <div className="flex flex-wrap items-center gap-2">
               <div className="w-[180px]">
-                <Select value={filterStatus} onValueChange={v => { setFilterStatus(v); setPage(1); }}>
+                <Select value={filterStatus} onValueChange={v => { setFilterStatus(v || 'ALL'); setPage(1); }}>
                   <SelectTrigger className="bg-white border-slate-200 text-slate-800">
                     <div className="flex items-center gap-2">
                       <Filter className="w-4 h-4 text-slate-500" />

@@ -76,10 +76,28 @@ export default function DonorProfilePage() {
     fetchProfile();
   }, []);
 
+  /** Đồng bộ giá trị User và DonorProfile vào React Hook Form. */
+  const resetFormFromData = (currentUser: any, currentDonor: any) => {
+    form.reset({
+      full_name: currentUser?.full_name || '',
+      identity_card: currentUser?.identity_card || '',
+      date_of_birth: currentUser?.date_of_birth ? new Date(currentUser.date_of_birth).toISOString().split('T')[0] : '',
+      gender: currentUser?.gender ? String(currentUser.gender).trim() : '',
+      phone_number: currentUser?.phone || currentDonor?.phone_number || '',
+      address: currentUser?.address || currentDonor?.address || '',
+      blood_type_id: currentDonor?.blood_type_id || currentUser?.blood_type_id || 0,
+      weight_kg: currentDonor?.weight_kg ? Number(currentDonor.weight_kg) : 0,
+      height_cm: currentDonor?.height_cm || 0,
+      health_notes: currentDonor?.health_notes || '',
+      emergency_contact_name: currentDonor?.emergency_contact_name || '',
+      emergency_contact_phone: currentDonor?.emergency_contact_phone || '',
+    });
+  };
+
   /** Tải đồng thời hồ sơ hiến máu, thông tin tài khoản và danh mục nhóm máu để điền vào form. */
-  const fetchProfile = async () => {
+  const fetchProfile = async (showSkeleton = true) => {
     try {
-      setLoading(true);
+      if (showSkeleton) setLoading(true);
       // B1: Tải song song hồ sơ hiến máu, tài khoản và danh mục nhóm máu (bỏ qua lỗi từng nhánh để không chặn trang)
       const [donorRes, authRes, btRes] = await Promise.all([
         donorService.getProfile().catch(() => null),
@@ -92,7 +110,6 @@ export default function DonorProfilePage() {
 
       if (btRes) {
         const fetchedBloodTypes = Array.isArray(btRes.data?.data) ? btRes.data.data : (Array.isArray(btRes.data) ? btRes.data : (Array.isArray(btRes) ? btRes : []));
-        console.log('FETCHED BLOOD TYPES:', fetchedBloodTypes, 'RAW BTRES:', btRes);
         setBloodTypes(fetchedBloodTypes);
       }
 
@@ -106,24 +123,11 @@ export default function DonorProfilePage() {
       }
 
       // B2: Đồng bộ dữ liệu gộp từ User và DonorProfile vào React Hook Form
-      form.reset({
-        full_name: currentUser?.full_name || '',
-        identity_card: (currentUser as any)?.identity_card || '',
-        date_of_birth: currentUser?.date_of_birth ? new Date(currentUser.date_of_birth).toISOString().split('T')[0] : '',
-        gender: currentUser?.gender || '',
-        phone_number: currentUser?.phone || currentDonor?.phone_number || '',
-        address: currentUser?.address || currentDonor?.address || '',
-        blood_type_id: currentDonor?.blood_type_id || currentUser?.blood_type_id || 0,
-        weight_kg: currentDonor?.weight_kg ? Number(currentDonor.weight_kg) : 0,
-        height_cm: currentDonor?.height_cm || 0,
-        health_notes: currentDonor?.health_notes || '',
-        emergency_contact_name: currentDonor?.emergency_contact_name || '',
-        emergency_contact_phone: currentDonor?.emergency_contact_phone || '',
-      });
+      resetFormFromData(currentUser, currentDonor);
     } catch (error) {
       console.error(error);
     } finally {
-      setLoading(false);
+      if (showSkeleton) setLoading(false);
     }
   };
 
@@ -132,14 +136,20 @@ export default function DonorProfilePage() {
     try {
       setSubmitting(true);
       await donorService.updateProfile(values);
+      await fetchProfile(false);
       toast.success(t('successUpdate'));
       setIsEditing(false);
-      fetchProfile();
     } catch (error: any) {
-      toast.error(error.response?.data?.message || t('errorUpdate'));
+      const errMsg = error.response?.data?.message;
+      toast.error(Array.isArray(errMsg) ? errMsg.join(', ') : (errMsg || t('errorUpdate')));
     } finally {
       setSubmitting(false);
     }
+  };
+
+  /** Hiển thị thông báo khi người dùng bấm lưu nhưng form còn trường nhập chưa hợp lệ. */
+  const onInvalidSubmit = () => {
+    toast.error(t('errorUpdate'));
   };
 
   /** Kiểm tra dung lượng ảnh <= 5MB và tải ảnh đại diện mới lên hệ thống. */
@@ -239,7 +249,7 @@ export default function DonorProfilePage() {
   return (
     <div className="w-full max-w-4xl mx-auto pb-12 animate-in fade-in duration-500">
       <Form {...form}>
-        <form onSubmit={isEditing ? form.handleSubmit(onSubmit) : (e) => e.preventDefault()} className="space-y-6">
+        <form onSubmit={isEditing ? form.handleSubmit(onSubmit, onInvalidSubmit) : (e) => e.preventDefault()} className="space-y-6">
           
           {/* Header Card */}
           <div className="bg-white rounded-2xl border border-slate-200 p-6 flex flex-col md:flex-row items-center gap-6">
@@ -276,7 +286,7 @@ export default function DonorProfilePage() {
                    {donorProfile?.is_eligible === false ? (
                       <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-rose-50 text-rose-600 border border-rose-100 rounded-full text-xs font-semibold">
                         <Clock className="w-3.5 h-3.5" />
-                        {t('eligibleIn', { days: donorProfile.days_until_next_donation })}
+                        {t('eligibleIn', { days: donorProfile.days_until_next_donation ?? 0 })}
                       </span>
                     ) : donorProfile?.is_eligible ? (
                       <span className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-50 text-emerald-600 border border-emerald-100 rounded-full text-xs font-semibold">
@@ -290,20 +300,20 @@ export default function DonorProfilePage() {
              <div className="flex flex-col gap-3 shrink-0 w-full md:w-auto mt-4 md:mt-0">
                {!isEditing ? (
                   <>
-                    <Button type="button" onClick={() => setIsEditing(true)} className="bg-blood hover:bg-blood-dark text-white rounded-xl h-11 w-full md:w-auto px-6 font-semibold transition-all hover:-translate-y-0.5">
+                    <Button key="btn-edit-profile" type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); setIsEditing(true); }} className="bg-blood hover:bg-blood-dark text-white rounded-xl h-11 w-full md:w-auto px-6 font-semibold transition-all hover:-translate-y-0.5">
                       <Edit3 className="w-4 h-4 mr-2" /> {t('edit')}
                     </Button>
-                    <Button type="button" onClick={() => setIsPasswordModalOpen(true)} variant="outline" className="rounded-xl border-slate-200 text-slate-700 hover:bg-slate-50 h-11 w-full md:w-auto px-5">
+                    <Button key="btn-change-password" type="button" onClick={() => setIsPasswordModalOpen(true)} variant="outline" className="rounded-xl border-slate-200 text-slate-700 hover:bg-slate-50 h-11 w-full md:w-auto px-5">
                       <KeyRound className="w-4 h-4 mr-2" /> {t('changePassword')}
                     </Button>
                   </>
                ) : (
                   <>
-                    <Button type="submit" disabled={submitting} className="bg-blood hover:bg-blood-dark text-white rounded-xl h-11 w-full md:w-auto px-6 font-semibold transition-all hover:-translate-y-0.5">
+                    <Button key="btn-save-profile" type="submit" disabled={submitting} className="bg-blood hover:bg-blood-dark text-white rounded-xl h-11 w-full md:w-auto px-6 font-semibold transition-all hover:-translate-y-0.5">
                       {submitting ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Save className="w-4 h-4 mr-2" />}
                       Lưu thay đổi
                     </Button>
-                    <Button type="button" onClick={() => setIsEditing(false)} variant="outline" className="rounded-xl border-slate-200 text-slate-700 hover:bg-slate-50 h-11 w-full md:w-auto px-5">
+                    <Button key="btn-cancel-profile" type="button" onClick={() => { resetFormFromData(user, donorProfile); setIsEditing(false); }} variant="outline" className="rounded-xl border-slate-200 text-slate-700 hover:bg-slate-50 h-11 w-full md:w-auto px-5">
                       Hủy bỏ
                     </Button>
                   </>
@@ -351,7 +361,7 @@ export default function DonorProfilePage() {
                       <FormItem>
                         <FormLabel className="text-slate-700">{t('gender')}</FormLabel>
                         <Select onValueChange={field.onChange} value={field.value}>
-                          <FormControl><SelectTrigger className="h-11 rounded-lg border-slate-200"><SelectValue placeholder={t('selectGender')} /></SelectTrigger></FormControl>
+                          <FormControl><SelectTrigger className="h-11 rounded-lg border-slate-200"><SelectValue placeholder={t('selectGender')}>{field.value ? getGenderText(field.value) : null}</SelectValue></SelectTrigger></FormControl>
                           <SelectContent>
                             <SelectItem value="M">{t('genderM')}</SelectItem>
                             <SelectItem value="F">{t('genderF')}</SelectItem>
