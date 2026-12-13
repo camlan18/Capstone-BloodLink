@@ -1,5 +1,5 @@
-# Stage 1: Install dependencies, generate Prisma Client, and build NestJS dist
-FROM node:20-bookworm-slim AS builder
+# Stage 1: Install dependencies, generate Prisma Client, and build NestJS + Prisma seed dist
+FROM node:22-bookworm-slim AS builder
 
 WORKDIR /app
 
@@ -15,10 +15,13 @@ RUN npm ci
 COPY tsconfig*.json nest-cli.json ./
 COPY src ./src
 
-RUN npx prisma generate && npm run build
+RUN npx prisma generate \
+  && npm run build \
+  && ./node_modules/.bin/tsc -p prisma/tsconfig.seed.json \
+  && cp prisma/provinces-data-v2.json dist/prisma/provinces-data-v2.json
 
-# Stage 2: Runtime image (keeps Prisma CLI + ts-node for schema push and seed)
-FROM node:20-bookworm-slim AS runner
+# Stage 2: Runtime image (keeps Prisma CLI + compiled seed for schema push and seed)
+FROM node:22-bookworm-slim AS runner
 
 WORKDIR /app
 
@@ -30,6 +33,7 @@ ENV NODE_ENV=production
 ENV PORT=3000
 
 COPY --from=builder /app/package*.json ./
+COPY --from=builder /app/tsconfig.json ./tsconfig.json
 COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/prisma ./prisma

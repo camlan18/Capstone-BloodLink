@@ -25,8 +25,8 @@ if [ "${AUTO_SEED:-true}" = "true" ]; then
   ")
 
   if [ "$USER_COUNT" = "0" ]; then
-    echo "[BloodLink Backend] Empty database detected -> running initial seed (npm run seed)..."
-    npm run seed
+    echo "[BloodLink Backend] Empty database detected -> running initial seed (dist/prisma/seed.js)..."
+    node dist/prisma/seed.js
   else
     echo "[BloodLink Backend] Database already has $USER_COUNT users -> skipping auto-seed."
   fi
