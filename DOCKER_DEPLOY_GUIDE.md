@@ -24,7 +24,7 @@ File [`docker-compose.yml`](./docker-compose.yml) khởi tạo 4 service theo đ
    - **macOS Apple Silicon (M1/M2/M3/M4):** Trong Docker Desktop → **Settings → General**, bật **Use Rosetta for x86_64/amd64 emulation on Apple Silicon** (để chạy image `mssql` `linux/amd64`).
 2. **RAM trống khuyến nghị:** tối thiểu **4 GB** cho Docker Desktop (SQL Server cần ~2 GB).
 3. **Cổng máy cá nhân đang trống:** `1433` (SQL Server), `3000` (Backend API), `3001` (Frontend Web). Nếu đang bật SQL Server / Backend / Frontend local trên máy, hãy tắt trước để tránh trùng cổng.
-4. **Kết nối Internet ở lần build đầu tiên:** Dùng để tải Docker images, cài `npm ci` và tải font chữ Google Font (`Roboto`) khi build Next.js.
+4. **Kết nối Internet ở lần build đầu tiên:** Dùng để tải Docker images và cài đặt `npm ci` (font `Roboto` đã được đóng gói offline ngay trong mã nguồn frontend).
 
 ---
 

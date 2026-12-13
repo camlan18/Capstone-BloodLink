@@ -3,15 +3,8 @@ import {getMessages, setRequestLocale} from 'next-intl/server';
 import {routing} from '@/i18n/routing';
 import {notFound} from 'next/navigation';
 import type { Metadata } from "next";
-import { Roboto } from "next/font/google";
 import { Toaster } from 'sonner';
 import "./globals.css";
-
-const roboto = Roboto({
-  variable: "--font-roboto",
-  subsets: ["latin", "vietnamese"],
-  weight: ["300", "400", "500", "700"],
-});
 
 /** Metadata SEO mặc định cho toàn bộ ứng dụng web BloodLink. */
 export const metadata: Metadata = {
@@ -39,8 +32,8 @@ export default async function RootLayout({
   const messages = await getMessages();
 
   return (
-    <html lang={locale} data-scroll-behavior="smooth" className={`${roboto.variable} h-full antialiased`}>
-      <body className="min-h-full flex flex-col font-[var(--font-roboto)]">
+    <html lang={locale} data-scroll-behavior="smooth" className="h-full antialiased">
+      <body className="min-h-full flex flex-col font-sans">
         <NextIntlClientProvider messages={messages}>
           {children}
           <Toaster position="top-right" />
