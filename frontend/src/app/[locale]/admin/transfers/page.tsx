@@ -575,12 +575,15 @@ export default function AdminTransfersPage() {
                 value={createData.from_facility_id}
                 onValueChange={v => setCreateData({ ...createData, from_facility_id: v })}
                 options={facilities
-                  .filter(f => inventoryStats.some(s => 
-                    s.facility_id === f.facility_id && 
-                    s.blood_type_id === Number(createData.blood_type_id) && 
-                    s.component_id === Number(createData.component_id) && 
-                    s._count?.inventory_id > 0
-                  ))
+                  .filter(f =>
+                    f.facility_id.toString() !== createData.to_facility_id &&
+                    inventoryStats.some(s => 
+                      s.facility_id === f.facility_id && 
+                      s.blood_type_id === Number(createData.blood_type_id) && 
+                      s.component_id === Number(createData.component_id) && 
+                      s._count?.inventory_id > 0
+                    )
+                  )
                   .map(f => ({ value: f.facility_id.toString(), label: f.facility_name }))}
                 placeholder={(!createData.blood_type_id || !createData.component_id) ? "Vui lòng chọn nhóm máu và thành phần trước" : "Chọn cơ sở xuất..."}
               />
@@ -593,8 +596,10 @@ export default function AdminTransfersPage() {
               <SearchableSelect
                 disabled={isStaff}
                 value={createData.to_facility_id}
-                onValueChange={v => setCreateData({ ...createData, to_facility_id: v })}
-                options={facilities.map(f => ({ value: f.facility_id.toString(), label: f.facility_name }))}
+                onValueChange={v => setCreateData({ ...createData, to_facility_id: v, from_facility_id: createData.from_facility_id === v ? '' : createData.from_facility_id })}
+                options={facilities
+                  .filter(f => f.facility_id.toString() !== createData.from_facility_id)
+                  .map(f => ({ value: f.facility_id.toString(), label: f.facility_name }))}
                 placeholder="Chọn cơ sở nhận..."
               />
             </div>
