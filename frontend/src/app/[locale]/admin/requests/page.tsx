@@ -115,7 +115,7 @@ export default function AdminRequestsPage() {
       } else if (detailTab === 'allocation') {
         fetchAllocations(selectedItem.request_id);
         if (selectedItem.units_fulfilled < selectedItem.units_needed) {
-          fetchAvailableInventory(selectedItem.blood_type_id, selectedItem.component_id);
+          fetchAvailableInventory(selectedItem.blood_type_id, selectedItem.component_id, selectedItem.facility_id);
         }
       }
     }
@@ -369,12 +369,13 @@ export default function AdminRequestsPage() {
   };
 
   /** Tải các túi máu khả dụng trong kho phù hợp nhóm máu và thành phần máu yêu cầu. */
-  const fetchAvailableInventory = async (bloodTypeId: number, componentId: number) => {
+  const fetchAvailableInventory = async (bloodTypeId: number, componentId: number, facilityId?: number) => {
     try {
       setIsAllocationLoading(true);
       const res = await adminInventoryService.getInventoryList({
         blood_type_id: bloodTypeId,
         component_id: componentId,
+        facility_id: facilityId,
         status_code: 'AVAILABLE',
         limit: 100
       });
@@ -399,7 +400,7 @@ export default function AdminRequestsPage() {
       // B2: Đồng bộ lại danh sách phân bổ, túi kho khả dụng, bảng chính và chi tiết yêu cầu đang mở
       // Refresh all data
       fetchAllocations(selectedItem.request_id);
-      fetchAvailableInventory(selectedItem.blood_type_id, selectedItem.component_id);
+      fetchAvailableInventory(selectedItem.blood_type_id, selectedItem.component_id, selectedItem.facility_id);
       fetchData(); // Refresh list to update numbers
       
       // Re-fetch detail
@@ -424,7 +425,7 @@ export default function AdminRequestsPage() {
       
       if (selectedItem) {
         fetchAllocations(selectedItem.request_id);
-        fetchAvailableInventory(selectedItem.blood_type_id, selectedItem.component_id);
+        fetchAvailableInventory(selectedItem.blood_type_id, selectedItem.component_id, selectedItem.facility_id);
         fetchData();
         
         // Re-fetch detail

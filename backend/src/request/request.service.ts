@@ -933,13 +933,38 @@ export class RequestService {
         throw new BadRequestException('Bạn không có quyền cấp phát cho yêu cầu này');
       }
 
-      // B2: Xác thực toàn bộ danh sách túi máu được chọn đều đang ở trạng thái AVAILABLE
+      // B2: Xác thực toàn bộ danh sách túi máu đều đang AVAILABLE, đúng cơ sở, đúng thành phần và tương thích nhóm máu
+      const uniqueIds = [...new Set(inventoryIds)];
       const bags = await tx.blood_inventory.findMany({
-        where: { inventory_id: { in: inventoryIds }, status_code: 'AVAILABLE' }
+        where: { inventory_id: { in: uniqueIds }, status_code: 'AVAILABLE' }
       });
 
-      if (bags.length !== inventoryIds.length) {
+      if (bags.length !== uniqueIds.length) {
         throw new BadRequestException('Một hoặc nhiều túi máu không hợp lệ hoặc không có sẵn');
+      }
+
+      const compatibleEntries = await tx.blood_compatibility.findMany({
+        where: {
+          component_id: request.component_id,
+          recipient_blood_type_id: request.blood_type_id,
+          is_compatible: true,
+        },
+        select: { donor_blood_type_id: true },
+      });
+      const compatibleBloodTypeIds = compatibleEntries.length > 0
+        ? compatibleEntries.map((e: any) => e.donor_blood_type_id)
+        : [request.blood_type_id];
+
+      for (const bag of bags) {
+        if (bag.facility_id !== request.facility_id) {
+          throw new BadRequestException('Túi máu không thuộc cơ sở y tế của yêu cầu này');
+        }
+        if (bag.component_id !== request.component_id) {
+          throw new BadRequestException('Thành phần máu của túi không khớp với yêu cầu');
+        }
+        if (!compatibleBloodTypeIds.includes(bag.blood_type_id)) {
+          throw new BadRequestException('Nhóm máu của túi không tương thích với yêu cầu');
+        }
       }
 
       let allocatedCount = 0;

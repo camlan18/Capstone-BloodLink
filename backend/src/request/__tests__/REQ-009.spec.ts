@@ -6,9 +6,10 @@ describe('REQ-009 RequestService.allocateInventory', () => {
   let prisma: any, tx: any, service: RequestService;
   const admin = { user_id: 1, role_code: 'ADMIN' };
   const req = (o: any = {}) => ({
-    request_id: 1, request_code: 'RQ-1', facility_id: 1, units_needed: 2, units_fulfilled: 0, status_id: 2, ...o,
+    request_id: 1, request_code: 'RQ-1', facility_id: 1, blood_type_id: 2, component_id: 1, units_needed: 2, units_fulfilled: 0, status_id: 2, ...o,
   });
-  const bagList = (ids: number[]) => ids.map((i) => ({ inventory_id: i }));
+  const bagList = (ids: number[], overrides: any = {}) =>
+    ids.map((i) => ({ inventory_id: i, facility_id: 1, blood_type_id: 2, component_id: 1, ...overrides }));
   const statuses: any = { COMPLETED: { status_id: 5 }, ALLOCATED: { status_id: 3 } };
   const updData = () => tx.blood_requests.update.mock.calls[0][0].data;
   const noWrite = () => {
@@ -20,6 +21,7 @@ describe('REQ-009 RequestService.allocateInventory', () => {
     tx = {
       blood_requests: { findUnique: jest.fn().mockResolvedValue(req()), update: jest.fn().mockResolvedValue({}) },
       blood_inventory: { findMany: jest.fn().mockResolvedValue(bagList([10, 11])), update: jest.fn().mockResolvedValue({}) },
+      blood_compatibility: { findMany: jest.fn().mockResolvedValue([{ donor_blood_type_id: 2 }, { donor_blood_type_id: 8 }]) },
       blood_request_inventory_allocations: { create: jest.fn().mockResolvedValue({}) },
       inventory_transactions: { create: jest.fn().mockResolvedValue({}) },
       blood_request_statuses: { findFirst: jest.fn(async ({ where }: any) => statuses[where.status_code] ?? null) },
@@ -120,10 +122,34 @@ describe('REQ-009 RequestService.allocateInventory', () => {
     expect(updData()).toEqual(expect.objectContaining({ units_fulfilled: 0, status_id: 3 }));
   });
 
-  it('UTCID12 no facility/blood-type check on bags', async () => {
-    tx.blood_inventory.findMany.mockResolvedValue(bagList([20]));
+  it('UTCID12 rejects bag from another facility', async () => {
+    tx.blood_inventory.findMany.mockResolvedValue(bagList([20], { facility_id: 2 }));
+    await expect(service.allocateInventory(1, [20], admin)).rejects.toThrow(
+      new BadRequestException('Túi máu không thuộc cơ sở y tế của yêu cầu này'),
+    );
+    noWrite();
+  });
+
+  it('UTCID12b rejects bag with mismatched component', async () => {
+    tx.blood_inventory.findMany.mockResolvedValue(bagList([20], { component_id: 99 }));
+    await expect(service.allocateInventory(1, [20], admin)).rejects.toThrow(
+      new BadRequestException('Thành phần máu của túi không khớp với yêu cầu'),
+    );
+    noWrite();
+  });
+
+  it('UTCID12c rejects bag with incompatible blood type', async () => {
+    tx.blood_inventory.findMany.mockResolvedValue(bagList([20], { blood_type_id: 4 }));
+    await expect(service.allocateInventory(1, [20], admin)).rejects.toThrow(
+      new BadRequestException('Nhóm máu của túi không tương thích với yêu cầu'),
+    );
+    noWrite();
+  });
+
+  it('UTCID12d accepts compatible cross-type bag in same facility and component', async () => {
+    tx.blood_inventory.findMany.mockResolvedValue(bagList([20], { blood_type_id: 8 }));
     const res = await service.allocateInventory(1, [20], admin);
-    expect(res.message).toContain('Đã cấp phát thành công');
+    expect(res.message).toBe('Đã cấp phát thành công 1 đơn vị máu');
     expect(tx.blood_inventory.update).toHaveBeenCalledWith(expect.objectContaining({ data: { status_code: 'RESERVED' } }));
   });
 
