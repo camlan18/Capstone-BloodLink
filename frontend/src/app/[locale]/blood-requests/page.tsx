@@ -277,7 +277,7 @@ export default function BloodRequestsPage() {
                               )}
                               {donorsCount > 0 && (
                                 <div className="flex items-center gap-1 truncate text-blood font-semibold ml-2 bg-red-50 px-2 py-0.5 rounded-sm">
-                                  <span>{t('donorsRegistered').replace('{count}', donorsCount)}</span>
+                                  <span>{t('donorsRegistered', { count: donorsCount })}</span>
                                 </div>
                               )}
                             </div>
