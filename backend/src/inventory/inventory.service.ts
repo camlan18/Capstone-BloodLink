@@ -234,6 +234,7 @@ export class InventoryService {
     }
     if (query.status_code) where.status_code = query.status_code;
     if (query.blood_type_id) where.blood_type_id = Number(query.blood_type_id);
+    if (query.component_id) where.component_id = Number(query.component_id);
     if (query.bag_code) where.bag_code = { contains: query.bag_code };
 
     // B3: Truy vấn song song danh sách túi máu (ưu tiên hạn sử dụng gần nhất trước - FEFO) và tổng số lượng
