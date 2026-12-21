@@ -202,15 +202,40 @@ export class BlogService {
     });
   }
 
+  private async deleteCommentWithReplies(commentId: number) {
+    const run = async (client: any) => {
+      const idsToDelete: number[] = [];
+      let frontier: number[] = [commentId];
+      while (frontier.length > 0) {
+        idsToDelete.push(...frontier);
+        const children = await client.blog_comments.findMany({
+          where: { parent_comment_id: { in: frontier } },
+          select: { comment_id: true },
+        });
+        frontier = Array.isArray(children) ? children.map((c: any) => c.comment_id) : [];
+      }
+      // Xóa từ cấp sâu nhất ngược lên bình luận gốc để tránh lỗi khóa ngoại tự tham chiếu (NoAction)
+      for (let i = idsToDelete.length - 1; i >= 0; i--) {
+        await client.blog_comments.delete({ where: { comment_id: idsToDelete[i] } });
+      }
+    };
+
+    if (typeof this.prisma.$transaction === 'function') {
+      await this.prisma.$transaction(async (tx: any) => run(tx));
+    } else {
+      await run(this.prisma);
+    }
+  }
+
   /**
-   * Xóa bình luận cá nhân sau khi kiểm tra đúng người tạo bình luận.
+   * Xóa bình luận cá nhân sau khi kiểm tra đúng người tạo bình luận (kèm các phản hồi bên trong).
    */
   async deleteMyComment(commentId: number, userId: number) {
     const comment = await this.prisma.blog_comments.findUnique({ where: { comment_id: commentId } });
     if (!comment) throw new NotFoundException('Bình luận không tồn tại');
     if (comment.user_id !== userId) throw new BadRequestException('Bạn không có quyền xóa bình luận này');
 
-    await this.prisma.blog_comments.delete({ where: { comment_id: commentId } });
+    await this.deleteCommentWithReplies(commentId);
     return { message: 'Đã xóa bình luận' };
   }
 
@@ -366,13 +391,13 @@ export class BlogService {
   }
 
   /**
-   * Xóa một bình luận bất kỳ dưới quyền kiểm duyệt viên/quản trị viên.
+   * Xóa một bình luận bất kỳ (kèm toàn bộ bình luận trả lời bên trong) dưới quyền kiểm duyệt viên/quản trị viên.
    */
   async deleteAdminComment(commentId: number) {
     const comment = await this.prisma.blog_comments.findUnique({ where: { comment_id: commentId } });
     if (!comment) throw new NotFoundException('Bình luận không tồn tại');
 
-    await this.prisma.blog_comments.delete({ where: { comment_id: commentId } });
+    await this.deleteCommentWithReplies(commentId);
     return { message: 'Đã xóa bình luận' };
   }
 }

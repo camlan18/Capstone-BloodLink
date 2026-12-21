@@ -51,8 +51,22 @@ describe('BLOG-008 BlogService.addComment/editComment/deleteMyComment/getComment
   });
   it('UTCID07 delete own comment', async () => {
     prisma.blog_comments.findUnique.mockResolvedValue({ comment_id: 1, user_id: 1 });
+    prisma.blog_comments.findMany.mockResolvedValue([]);
     expect(await service.deleteMyComment(1, 1)).toEqual({ message: 'Đã xóa bình luận' });
     expect(prisma.blog_comments.delete).toHaveBeenCalledWith({ where: { comment_id: 1 } });
+  });
+  it('UTCID07b delete own comment cascades replies bottom-up', async () => {
+    prisma.blog_comments.findUnique.mockResolvedValue({ comment_id: 1, user_id: 1 });
+    prisma.blog_comments.findMany
+      .mockResolvedValueOnce([{ comment_id: 2 }])
+      .mockResolvedValueOnce([{ comment_id: 3 }])
+      .mockResolvedValueOnce([]);
+    expect(await service.deleteMyComment(1, 1)).toEqual({ message: 'Đã xóa bình luận' });
+    expect(prisma.blog_comments.delete.mock.calls).toEqual([
+      [{ where: { comment_id: 3 } }],
+      [{ where: { comment_id: 2 } }],
+      [{ where: { comment_id: 1 } }],
+    ]);
   });
   it('UTCID08 delete other user comment', async () => {
     prisma.blog_comments.findUnique.mockResolvedValue({ comment_id: 1, user_id: 1 });

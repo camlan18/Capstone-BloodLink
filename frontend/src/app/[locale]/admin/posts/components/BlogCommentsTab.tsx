@@ -65,7 +65,7 @@ export default function BlogCommentsTab() {
 
   /** Xác nhận và xóa vĩnh viễn một bình luận blog theo ID. */
   const handleDelete = async (id: number) => {
-    if (!confirm('Bạn có chắc chắn muốn xóa vĩnh viễn bình luận này?')) return;
+    if (!confirm('Bạn có chắc chắn muốn xóa vĩnh viễn bình luận này? Các bình luận trả lời bên trong cũng sẽ bị xóa theo.')) return;
     try {
       await adminBlogService.deleteComment(id);
       toast.success('Đã xóa bình luận');
