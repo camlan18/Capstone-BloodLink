@@ -51,6 +51,16 @@ describe('DONOR-002 DonorService.updateDonorProfile', () => {
     expect(s.prisma.users.update).toHaveBeenCalledWith({ where: { user_id: 5 }, data: { date_of_birth: null } });
   });
 
+  it('UTCID05b rejects underage date_of_birth (< 18)', async () => {
+    s.prisma.donor_profiles.findUnique.mockResolvedValue(profile);
+    const underAge = new Date();
+    underAge.setFullYear(underAge.getFullYear() - 16);
+    await expect(
+      s.service.updateDonorProfile(5, { date_of_birth: underAge.toISOString().slice(0, 10) } as any),
+    ).rejects.toThrow('Người dùng chưa đủ 18 tuổi');
+    expect(s.prisma.users.update).not.toHaveBeenCalled();
+  });
+
   it('UTCID06 creates new profile', async () => {
     s.prisma.donor_profiles.findUnique.mockResolvedValue(null);
     const created = { user_id: 5, blood_type_id: 1, weight_kg: 65 };
