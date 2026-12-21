@@ -977,14 +977,14 @@ export class RequestService {
         allocatedCount++;
       }
 
-      // B4: Tính lại tổng đơn vị đã cấp phát và chuyển trạng thái sang completed hoặc allocated_stock nếu đổi
+      // B4: Tính lại tổng đơn vị đã cấp phát và chuyển trạng thái sang COMPLETED hoặc ALLOCATED nếu đổi
       // Update request fulfilled units
       const newFulfilled = request.units_fulfilled + allocatedCount;
       const dataToUpdate: any = { units_fulfilled: newFulfilled };
 
       // If fully fulfilled, update status to COMPLETED
       if (newFulfilled >= request.units_needed) {
-        const completedStatus = await tx.blood_request_statuses.findFirst({ where: { status_code: 'completed' } });
+        const completedStatus = await tx.blood_request_statuses.findFirst({ where: { status_code: 'COMPLETED' } });
         if (completedStatus) {
           dataToUpdate.status_id = completedStatus.status_id;
           dataToUpdate.completed_at = new Date();
@@ -1000,7 +1000,7 @@ export class RequestService {
           });
         }
       } else {
-        const allocatedStatus = await tx.blood_request_statuses.findFirst({ where: { status_code: 'allocated_stock' } });
+        const allocatedStatus = await tx.blood_request_statuses.findFirst({ where: { status_code: 'ALLOCATED' } });
         if (allocatedStatus && request.status_id !== allocatedStatus.status_id) {
           dataToUpdate.status_id = allocatedStatus.status_id;
           await tx.blood_request_status_history.create({
@@ -1068,7 +1068,7 @@ export class RequestService {
         }
       });
 
-      // B3: Giảm units_fulfilled đi 1 và lùi trạng thái yêu cầu (về matching_donors hoặc allocated_stock) nếu cần
+      // B3: Giảm units_fulfilled đi 1 và lùi trạng thái yêu cầu (về APPROVED hoặc ALLOCATED) nếu cần
       // Update request fulfilled units
       const request = await tx.blood_requests.findUnique({ where: { request_id: allocation.request_id } });
       if (request && request.units_fulfilled > 0) {
@@ -1076,9 +1076,8 @@ export class RequestService {
         const dataToUpdate: any = { units_fulfilled: newFulfilled };
 
         // Revert status if it was COMPLETED or ALLOCATED but now lacks units
-        const completedStatus = await tx.blood_request_statuses.findFirst({ where: { status_code: 'completed' } });
-        const allocatedStatus = await tx.blood_request_statuses.findFirst({ where: { status_code: 'allocated_stock' } });
-        const approvedStatus = await tx.blood_request_statuses.findFirst({ where: { status_code: 'matching_donors' } });
+        const allocatedStatus = await tx.blood_request_statuses.findFirst({ where: { status_code: 'ALLOCATED' } });
+        const approvedStatus = await tx.blood_request_statuses.findFirst({ where: { status_code: 'APPROVED' } });
 
         let newStatusId = request.status_id;
         let newStatusName = '';
@@ -1095,6 +1094,7 @@ export class RequestService {
         // Lưu lịch sử chuyển trạng thái nếu trạng thái yêu cầu thay đổi
         if (newStatusId !== request.status_id) {
           dataToUpdate.status_id = newStatusId;
+          dataToUpdate.completed_at = null;
           await tx.blood_request_status_history.create({
             data: {
               request_id: request.request_id,

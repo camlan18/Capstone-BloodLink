@@ -9,7 +9,7 @@ describe('REQ-009 RequestService.allocateInventory', () => {
     request_id: 1, request_code: 'RQ-1', facility_id: 1, units_needed: 2, units_fulfilled: 0, status_id: 2, ...o,
   });
   const bagList = (ids: number[]) => ids.map((i) => ({ inventory_id: i }));
-  const statuses: any = { completed: { status_id: 5 }, allocated_stock: { status_id: 3 } };
+  const statuses: any = { COMPLETED: { status_id: 5 }, ALLOCATED: { status_id: 3 } };
   const updData = () => tx.blood_requests.update.mock.calls[0][0].data;
   const noWrite = () => {
     expect(tx.blood_inventory.update).not.toHaveBeenCalled();

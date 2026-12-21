@@ -6,7 +6,7 @@ describe('REQ-010 RequestService.releaseAllocation', () => {
   const admin = { user_id: 1, role_code: 'ADMIN' };
   const alloc = (o: any = {}) => ({ allocation_id: 50, inventory_id: 10, request_id: 1, is_active: true, request: { facility_id: 1 }, ...o });
   const req = (o: any = {}) => ({ request_id: 1, units_needed: 3, units_fulfilled: 2, status_id: 3, ...o });
-  const statuses: any = { completed: { status_id: 5 }, allocated_stock: { status_id: 3 }, matching_donors: { status_id: 2 } };
+  const statuses: any = { COMPLETED: { status_id: 5 }, ALLOCATED: { status_id: 3 }, APPROVED: { status_id: 2 } };
   let statusMap: any;
   const reqUpd = () => tx.blood_requests.update.mock.calls[0][0].data;
   const noWrite = () => {
@@ -50,7 +50,7 @@ describe('REQ-010 RequestService.releaseAllocation', () => {
     tx.blood_requests.findUnique.mockResolvedValue(req({ units_needed: 2, units_fulfilled: 2, status_id: 5 }));
     const res = await service.releaseAllocation(50, admin);
     expect(res).toEqual(OK);
-    expect(reqUpd()).toEqual({ units_fulfilled: 1, status_id: 3 });
+    expect(reqUpd()).toEqual({ units_fulfilled: 1, status_id: 3, completed_at: null });
     expect(tx.blood_request_status_history.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ change_reason: 'Thu hồi máu, chuyển trạng thái về ALLOCATED' }),
     });
@@ -60,7 +60,7 @@ describe('REQ-010 RequestService.releaseAllocation', () => {
     tx.blood_requests.findUnique.mockResolvedValue(req({ units_needed: 2, units_fulfilled: 1, status_id: 3 }));
     const res = await service.releaseAllocation(50, admin);
     expect(res).toEqual(OK);
-    expect(reqUpd()).toEqual({ units_fulfilled: 0, status_id: 2 });
+    expect(reqUpd()).toEqual({ units_fulfilled: 0, status_id: 2, completed_at: null });
     expect(tx.blood_request_status_history.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ change_reason: 'Thu hồi máu, chuyển trạng thái về APPROVED' }),
     });
@@ -82,8 +82,8 @@ describe('REQ-010 RequestService.releaseAllocation', () => {
     expect(tx.blood_requests.update).not.toHaveBeenCalled();
   });
 
-  it('UTCID06 matching_donors status missing', async () => {
-    delete statusMap.matching_donors;
+  it('UTCID06 APPROVED status missing', async () => {
+    delete statusMap.APPROVED;
     tx.blood_requests.findUnique.mockResolvedValue(req({ units_needed: 2, units_fulfilled: 1, status_id: 3 }));
     const res = await service.releaseAllocation(50, admin);
     expect(res).toEqual(OK);
