@@ -49,8 +49,23 @@ describe('BLOG-009 BlogService.getAdminComments/approveComment/deleteAdminCommen
   });
   it('UTCID07 delete', async () => {
     prisma.blog_comments.findUnique.mockResolvedValue({ comment_id: 1 });
+    prisma.blog_comments.findMany.mockResolvedValue([]);
     expect(await service.deleteAdminComment(1)).toEqual({ message: 'Đã xóa bình luận' });
     expect(prisma.blog_comments.delete).toHaveBeenCalledWith({ where: { comment_id: 1 } });
+  });
+  it('UTCID07b admin delete cascades nested replies bottom-up', async () => {
+    prisma.blog_comments.findUnique.mockResolvedValue({ comment_id: 1 });
+    prisma.blog_comments.findMany
+      .mockResolvedValueOnce([{ comment_id: 2 }, { comment_id: 3 }])
+      .mockResolvedValueOnce([{ comment_id: 4 }])
+      .mockResolvedValueOnce([]);
+    expect(await service.deleteAdminComment(1)).toEqual({ message: 'Đã xóa bình luận' });
+    expect(prisma.blog_comments.delete.mock.calls).toEqual([
+      [{ where: { comment_id: 4 } }],
+      [{ where: { comment_id: 3 } }],
+      [{ where: { comment_id: 2 } }],
+      [{ where: { comment_id: 1 } }],
+    ]);
   });
   it('UTCID08 delete not found', async () => {
     prisma.blog_comments.findUnique.mockResolvedValue(null);
