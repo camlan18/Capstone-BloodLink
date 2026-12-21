@@ -25,7 +25,22 @@ export default function DonorProfilePage() {
   const formSchema = z.object({
     full_name: z.string().min(3, t('errNameMin')),
     identity_card: z.string().min(9, t('errIdCardInv')).max(12),
-    date_of_birth: z.string().min(1, t('errDobReq')),
+    date_of_birth: z
+      .string()
+      .min(1, t('errDobReq'))
+      .refine((val) => {
+        const dob = new Date(val);
+        const now = new Date();
+        return !isNaN(dob.getTime()) && dob <= now;
+      }, 'Ngày sinh không hợp lệ hoặc nằm trong tương lai')
+      .refine((val) => {
+        const dob = new Date(val);
+        const now = new Date();
+        let age = now.getFullYear() - dob.getFullYear();
+        const m = now.getMonth() - dob.getMonth();
+        if (m < 0 || (m === 0 && now.getDate() < dob.getDate())) age--;
+        return age >= 18 && age <= 65;
+      }, 'Độ tuổi người hiến máu phải từ 18 đến 65 tuổi'),
     gender: z.string().min(1, t('errGenderReq')),
     phone_number: z.string().min(10, t('errPhoneInv')),
     address: z.string().min(5, t('errAddressMin')),

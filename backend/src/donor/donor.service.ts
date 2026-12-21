@@ -23,6 +23,75 @@ export class DonorService {
     private readonly systemSettingsService: SystemSettingsService,
   ) { }
 
+  private validateDonationAge(dobInput: Date | string) {
+    const dob = new Date(dobInput);
+    const now = new Date();
+    if (isNaN(dob.getTime())) {
+      throw new BadRequestException('Ngày sinh không đúng định dạng');
+    }
+    if (dob > now) {
+      throw new BadRequestException('Ngày sinh không thể là ngày trong tương lai');
+    }
+
+    let age = now.getFullYear() - dob.getFullYear();
+    const monthDiff = now.getMonth() - dob.getMonth();
+    if (monthDiff < 0 || (monthDiff === 0 && now.getDate() < dob.getDate())) {
+      age--;
+    }
+
+    if (age < 18) {
+      throw new BadRequestException(`Người dùng chưa đủ 18 tuổi (${age} tuổi). Theo quy định y tế về hiến máu (Thông tư 26/2013/TT-BYT), người tham gia phải từ đủ 18 tuổi trở lên.`);
+    }
+    if (age > 65) {
+      throw new BadRequestException(`Người dùng đã vượt quá độ tuổi cho phép (${age} tuổi). Độ tuổi tối đa theo quy định hiến máu là 60 - 65 tuổi.`);
+    }
+  }
+
+  private calculateHaversineDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
+    const R = 6371;
+    const dLat = (lat2 - lat1) * (Math.PI / 180);
+    const dLon = (lon2 - lon1) * (Math.PI / 180);
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(lat1 * (Math.PI / 180)) * Math.cos(lat2 * (Math.PI / 180)) *
+      Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    return Math.round(R * c * 100) / 100;
+  }
+
+  private computeMatchScoreAndDistance(
+    donor: { blood_type_id?: number | null; is_available_for_donation?: boolean | null; latitude?: any; longitude?: any },
+    bloodRequest: { blood_type_id?: number | null; latitude?: any; longitude?: any },
+  ): { matchScore: number; distanceKm: number | null } {
+    let score = 100;
+
+    if (donor.blood_type_id && bloodRequest.blood_type_id && donor.blood_type_id !== bloodRequest.blood_type_id) {
+      score -= 10;
+    }
+    if (donor.is_available_for_donation === false) {
+      score -= 30;
+    }
+
+    let distanceKm: number | null = null;
+    if (bloodRequest.latitude && bloodRequest.longitude && donor.latitude && donor.longitude) {
+      distanceKm = this.calculateHaversineDistance(
+        Number(bloodRequest.latitude),
+        Number(bloodRequest.longitude),
+        Number(donor.latitude),
+        Number(donor.longitude),
+      );
+      if (distanceKm <= 5) score += 10;
+      else if (distanceKm <= 10) score += 5;
+      else if (distanceKm > 20) score -= 15;
+      else if (distanceKm > 10) score -= 5;
+    }
+
+    return {
+      matchScore: Math.max(0, Math.min(100, score)),
+      distanceKm,
+    };
+  }
+
   /**
    * Đăng ký hồ sơ người hiến máu cho tài khoản và kích hoạt cờ `is_donor_registered`.
    */
@@ -155,6 +224,9 @@ export class DonorService {
   async updateDonorProfile(userId: number, dto: UpdateDonorProfileDto) {
     return await this.prisma.$transaction(async (tx) => {
       // Cập nhật users table
+      if (dto.date_of_birth) {
+        this.validateDonationAge(dto.date_of_birth);
+      }
       const userUpdate: any = {};
       if (dto.full_name !== undefined) userUpdate.full_name = dto.full_name;
       if (dto.phone_number !== undefined) userUpdate.phone = dto.phone_number;
@@ -201,6 +273,36 @@ export class DonorService {
           data: { is_donor_registered: true },
         });
       }
+
+      if (dto.blood_type_id !== undefined || dto.address !== undefined) {
+        const activeMatches = await tx.blood_request_donor_matches.findMany({
+          where: {
+            donor_user_id: userId,
+            match_status: { in: ['PENDING', 'CONTACTED', 'ACCEPTED'] },
+          },
+          include: { request: true },
+        });
+        if (Array.isArray(activeMatches) && activeMatches.length > 0) {
+          const refreshedUser = await tx.users.findUnique({ where: { user_id: userId } });
+          for (const m of activeMatches) {
+            if (!m.request) continue;
+            const { matchScore, distanceKm } = this.computeMatchScoreAndDistance(
+              {
+                blood_type_id: profile?.blood_type_id ?? refreshedUser?.blood_type_id,
+                is_available_for_donation: refreshedUser?.is_available_for_donation,
+                latitude: refreshedUser?.latitude,
+                longitude: refreshedUser?.longitude,
+              },
+              m.request,
+            );
+            await tx.blood_request_donor_matches.update({
+              where: { match_id: m.match_id },
+              data: { match_score: matchScore, distance_km: distanceKm },
+            });
+          }
+        }
+      }
+
       return { message: 'Cập nhật hồ sơ thành công', profile };
     });
   }
@@ -228,8 +330,14 @@ export class DonorService {
       throw new BadRequestException('Vui lòng chọn lịch hiến máu hoặc cung cấp thông tin yêu cầu và ngày.');
     }
 
+    const user = await this.prisma.users.findUnique({ where: { user_id: userId } });
+    if (user?.date_of_birth) {
+      this.validateDonationAge(user.date_of_birth);
+    }
+
     let finalScheduleId = data.schedule_id;
     let bloodRequest: any = null;
+    let donorProfileForMatch: any = null;
     let implicitSchedule = false;
 
     // Helper nội bộ: đảm bảo ngày dự kiến hiến không sớm hơn next_eligible_date của người hiến
@@ -262,6 +370,7 @@ export class DonorService {
       const donorProfile = await this.prisma.donor_profiles.findUnique({
         where: { user_id: userId }
       });
+      donorProfileForMatch = donorProfile;
       if (!donorProfile || !donorProfile.blood_type_id) {
         throw new BadRequestException('Vui lòng cập nhật nhóm máu trong hồ sơ trước khi hiến máu cho yêu cầu.');
       }
@@ -376,20 +485,50 @@ export class DonorService {
       data: { current_donors: { increment: 1 } },
     });
 
-    // 2. Nếu là đăng ký cho yêu cầu, tạo record match
+    // 2. Nếu là đăng ký cho yêu cầu, tạo/cập nhật record match kèm match_score và distance_km
     if (bloodRequest) {
-      await this.prisma.blood_request_donor_matches.create({
-        data: {
+      const { matchScore, distanceKm } = this.computeMatchScoreAndDistance(
+        {
+          blood_type_id: donorProfileForMatch?.blood_type_id ?? user?.blood_type_id,
+          is_available_for_donation: user?.is_available_for_donation,
+          latitude: user?.latitude,
+          longitude: user?.longitude,
+        },
+        bloodRequest,
+      );
+
+      const existingMatch = await this.prisma.blood_request_donor_matches.findFirst({
+        where: {
           request_id: bloodRequest.request_id,
           donor_user_id: userId,
-          match_status: 'ACCEPTED'
-        }
+          match_status: { in: ['PENDING', 'CONTACTED', 'ACCEPTED'] },
+        },
       });
+
+      if (existingMatch) {
+        await this.prisma.blood_request_donor_matches.update({
+          where: { match_id: existingMatch.match_id },
+          data: {
+            match_status: 'ACCEPTED',
+            match_score: matchScore,
+            distance_km: distanceKm,
+            responded_at: new Date(),
+          },
+        });
+      } else {
+        await this.prisma.blood_request_donor_matches.create({
+          data: {
+            request_id: bloodRequest.request_id,
+            donor_user_id: userId,
+            match_status: 'ACCEPTED',
+            match_score: matchScore,
+            distance_km: distanceKm,
+          },
+        });
+      }
     }
 
     // B5: Gửi thông báo xác nhận cho người hiến và thông báo cho Admin
-    const user = await this.prisma.users.findUnique({ where: { user_id: userId } });
-
     await this.notificationsService.createNotification({
       user_ids: [userId],
       title: 'Đăng ký lịch thành công',

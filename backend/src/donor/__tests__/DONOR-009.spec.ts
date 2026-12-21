@@ -96,7 +96,22 @@ describe('DONOR-009 DonorService.bookDonationSlot', () => {
     expect(d).toMatchObject({ facility_id: 1, max_donors: 1, status: 'OPEN' });
     expect([d.start_time.getHours(), d.start_time.getMinutes()]).toEqual([8, 30]);
     expect([d.end_time.getHours(), d.end_time.getMinutes()]).toEqual([9, 30]);
-    expect(p().blood_request_donor_matches.create).toHaveBeenCalledWith({ data: { request_id: 10, donor_user_id: 5, match_status: 'ACCEPTED' } });
+    expect(p().blood_request_donor_matches.create).toHaveBeenCalledWith({
+      data: {
+        request_id: 10,
+        donor_user_id: 5,
+        match_status: 'ACCEPTED',
+        match_score: 90,
+        distance_km: null,
+      },
+    });
+  });
+
+  it('UTCID08b rejects underage donor when date_of_birth < 18', async () => {
+    p().users.findUnique.mockResolvedValue({ full_name: 'Kid', date_of_birth: D('2010-05-01') });
+    await expect(s.service.bookDonationSlot(5, { schedule_id: 1, is_health_cleared: true } as any))
+      .rejects.toThrow('Người dùng chưa đủ 18 tuổi');
+    expect(p().donor_availability_slots.create).not.toHaveBeenCalled();
   });
 
   it('UTCID09 default window 07:00-17:00 and note prefix', async () => {
