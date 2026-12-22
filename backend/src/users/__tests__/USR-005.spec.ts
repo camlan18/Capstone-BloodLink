@@ -20,6 +20,7 @@ describe('USR-005 UsersService.changePassword', () => {
       users: { findUnique: jest.fn().mockResolvedValue({ user_id: 1 }), update: jest.fn().mockReturnValue('u') },
       otp_types: { findUnique: jest.fn().mockResolvedValue({ otp_type_id: 4 }) },
       user_otps: { findFirst: jest.fn().mockResolvedValue(otp()), update: jest.fn().mockReturnValue('o') },
+      user_sessions: { updateMany: jest.fn().mockReturnValue('s') },
       $transaction: jest.fn(async (arg: any) => (typeof arg === 'function' ? arg(prisma) : Promise.all(arg))),
     };
     noti = { createNotification: jest.fn().mockResolvedValue(undefined) };
@@ -37,9 +38,10 @@ describe('USR-005 UsersService.changePassword', () => {
 
   it('UTCID01 change success', async () => {
     const res = await service.changePassword(1, dto());
-    expect(res).toEqual({ message: 'Đổi mật khẩu thành công' });
+    expect(res).toEqual({ message: 'Đổi mật khẩu thành công. Vui lòng đăng nhập lại.' });
     expect(prisma.user_otps.update).toHaveBeenCalledWith({ where: { otp_id: 7 }, data: { is_verified: true, verified_at: NOW } });
     expect(prisma.users.update).toHaveBeenCalledWith({ where: { user_id: 1 }, data: { password_hash: 'newhash' } });
+    expect(prisma.user_sessions.updateMany).toHaveBeenCalledWith({ where: { user_id: 1, revoked_at: null }, data: { revoked_at: NOW } });
     expect(noti.createNotification).toHaveBeenCalledWith(expect.objectContaining({ user_ids: [1], notification_type: 'SUCCESS' }));
   });
 
@@ -66,7 +68,7 @@ describe('USR-005 UsersService.changePassword', () => {
   it('UTCID05 otp expiring in 1s valid', async () => {
     prisma.user_otps.findFirst.mockResolvedValue(otp({ expires_at: new Date(NOW.getTime() + 1000) }));
     const res = await service.changePassword(1, dto());
-    expect(res.message).toBe('Đổi mật khẩu thành công');
+    expect(res.message).toContain('Đổi mật khẩu thành công');
     expect(prisma.$transaction).toHaveBeenCalled();
   });
 
@@ -79,7 +81,7 @@ describe('USR-005 UsersService.changePassword', () => {
   it('UTCID07 attempts 4/5 valid', async () => {
     prisma.user_otps.findFirst.mockResolvedValue(otp({ attempt_count: 4 }));
     const res = await service.changePassword(1, dto());
-    expect(res.message).toBe('Đổi mật khẩu thành công');
+    expect(res.message).toContain('Đổi mật khẩu thành công');
     expect(prisma.$transaction).toHaveBeenCalled();
   });
 

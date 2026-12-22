@@ -257,7 +257,7 @@ export class AuthService {
     const expiresAt = new Date();
     expiresAt.setDate(expiresAt.getDate() + 30); // Session có hiệu lực 30 ngày
 
-    await this.prisma.user_sessions.create({
+    const session = await this.prisma.user_sessions.create({
       data: {
         user_id: user.user_id,
         refresh_token_hash: tokenHash,
@@ -274,8 +274,11 @@ export class AuthService {
       },
     });
 
-    // B4: Ký JWT access_token và trả kèm thông tin cơ bản của người dùng
-    const payload = { sub: user.user_id, email: user.email, role: user.role.role_code, facility_id: user.facility_id };
+    // B4: Ký JWT access_token (kèm session_id để thu hồi ngay khi đổi mật khẩu) và trả kèm thông tin user
+    const payload: any = { sub: user.user_id, email: user.email, role: user.role.role_code, facility_id: user.facility_id };
+    if (session?.session_id !== undefined) {
+      payload.sid = session.session_id;
+    }
 
     return {
       access_token: this.jwtService.sign(payload),
@@ -340,7 +343,10 @@ export class AuthService {
     });
 
     const user = session.user;
-    const payload = { sub: user.user_id, email: user.email, role: user.role.role_code, facility_id: user.facility_id };
+    const payload: any = { sub: user.user_id, email: user.email, role: user.role.role_code, facility_id: user.facility_id };
+    if (session.session_id !== undefined) {
+      payload.sid = session.session_id;
+    }
 
     return {
       access_token: this.jwtService.sign(payload),
