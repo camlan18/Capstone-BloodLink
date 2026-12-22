@@ -416,6 +416,11 @@ export class UsersService {
     if (dto.blood_type_id !== undefined) data.blood_type_id = dto.blood_type_id && dto.blood_type_id > 0 ? dto.blood_type_id : null;
     if (dto.is_donor_registered !== undefined) data.is_donor_registered = dto.is_donor_registered;
     if (dto.is_available_for_donation !== undefined) data.is_available_for_donation = dto.is_available_for_donation;
+    if (data.is_donor_registered === false) {
+      data.is_available_for_donation = false;
+    } else if (data.is_available_for_donation === true && !data.is_donor_registered) {
+      throw new BadRequestException('Người dùng chưa đăng ký hiến máu nên không thể bật trạng thái sẵn sàng hiến máu');
+    }
     if (dto.facility_id !== undefined) data.facility_id = dto.facility_id && dto.facility_id > 0 ? dto.facility_id : null;
 
     // B3: Bắt buộc gán cơ sở y tế nếu tài khoản tạo mới mang vai trò HOSPITAL_STAFF
@@ -518,6 +523,14 @@ export class UsersService {
     if (dto.blood_type_id !== undefined) data.blood_type_id = dto.blood_type_id && dto.blood_type_id > 0 ? dto.blood_type_id : null;
     if (dto.is_donor_registered !== undefined) data.is_donor_registered = dto.is_donor_registered;
     if (dto.is_available_for_donation !== undefined) data.is_available_for_donation = dto.is_available_for_donation;
+    if (dto.is_donor_registered === false) {
+      data.is_available_for_donation = false;
+    } else if (dto.is_available_for_donation === true && dto.is_donor_registered !== true) {
+      const currentUser = await this.prisma.users.findUnique({ where: { user_id: userId } });
+      if (!currentUser?.is_donor_registered) {
+        throw new BadRequestException('Người dùng chưa đăng ký hiến máu nên không thể bật trạng thái sẵn sàng hiến máu');
+      }
+    }
     if (dto.is_email_verified !== undefined) data.is_email_verified = dto.is_email_verified;
     if (dto.facility_id !== undefined) data.facility_id = dto.facility_id && dto.facility_id > 0 ? dto.facility_id : null;
 

@@ -660,11 +660,29 @@ export default function AdminUsersPage() {
                     <span className="text-sm font-medium text-slate-700">Đã xác minh Email</span>
                   </label>
                   <label className="flex items-center gap-2 cursor-pointer">
-                    <input type="checkbox" checked={formData.is_donor_registered} onChange={e => setFormData({ ...formData, is_donor_registered: e.target.checked })} className="w-4 h-4 text-blood rounded border-gray-300 focus:ring-blood" />
+                    <input
+                      type="checkbox"
+                      checked={formData.is_donor_registered}
+                      onChange={e => {
+                        const checked = e.target.checked;
+                        setFormData({
+                          ...formData,
+                          is_donor_registered: checked,
+                          is_available_for_donation: checked ? formData.is_available_for_donation : false
+                        });
+                      }}
+                      className="w-4 h-4 text-blood rounded border-gray-300 focus:ring-blood"
+                    />
                     <span className="text-sm font-medium text-slate-700">Đã đ.ký hiến máu</span>
                   </label>
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input type="checkbox" checked={formData.is_available_for_donation} onChange={e => setFormData({ ...formData, is_available_for_donation: e.target.checked })} className="w-4 h-4 text-blood rounded border-gray-300 focus:ring-blood" />
+                  <label className={`flex items-center gap-2 ${formData.is_donor_registered ? 'cursor-pointer' : 'cursor-not-allowed opacity-60'}`} title={!formData.is_donor_registered ? 'Cần đánh dấu "Đã đ.ký hiến máu" trước' : undefined}>
+                    <input
+                      type="checkbox"
+                      disabled={!formData.is_donor_registered}
+                      checked={formData.is_donor_registered && formData.is_available_for_donation}
+                      onChange={e => setFormData({ ...formData, is_available_for_donation: e.target.checked })}
+                      className="w-4 h-4 text-blood rounded border-gray-300 focus:ring-blood disabled:opacity-50"
+                    />
                     <span className="text-sm font-medium text-slate-700">Sẵn sàng hiến máu</span>
                   </label>
                 </div>

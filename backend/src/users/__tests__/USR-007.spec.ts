@@ -70,6 +70,19 @@ describe('USR-007 UsersService.updateUserAdmin', () => {
     await bad({ role_id: 3, facility_id: 0 }, 'Vai trò Nhân viên bệnh viện bắt buộc phải chọn Cơ sở y tế trực thuộc');
   });
 
+  it('UTCID06b unchecking is_donor_registered forces is_available_for_donation false', async () => {
+    await service.updateUserAdmin(2, { is_donor_registered: false, is_available_for_donation: true } as any);
+    expect(prisma.users.update).toHaveBeenCalledWith({
+      where: { user_id: 2 },
+      data: expect.objectContaining({ is_donor_registered: false, is_available_for_donation: false }),
+    });
+  });
+
+  it('UTCID06c rejects enabling availability when user is not a registered donor', async () => {
+    prisma.users.findUnique.mockResolvedValue({ user_id: 2, role_id: 2, is_donor_registered: false });
+    await bad({ is_available_for_donation: true }, 'Người dùng chưa đăng ký hiến máu nên không thể bật trạng thái sẵn sàng hiến máu');
+  });
+
   it('UTCID07 hospital staff facility 1', async () => {
     const res: any = await service.updateUserAdmin(2, { role_id: 3, facility_id: 1 } as any);
     expect(res.user_id).toBe(2);
