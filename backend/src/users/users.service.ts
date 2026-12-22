@@ -251,6 +251,11 @@ export class UsersService {
         where: { user_id: userId },
         data: { password_hash: hash },
       }),
+      // Thu hồi toàn bộ phiên đăng nhập cũ để buộc đăng xuất trên mọi trình duyệt/thiết bị khác
+      this.prisma.user_sessions.updateMany({
+        where: { user_id: userId, revoked_at: null },
+        data: { revoked_at: new Date() },
+      }),
     ]);
 
     await this.notificationsService.createNotification({
@@ -260,7 +265,7 @@ export class UsersService {
       notification_type: NotificationType.SUCCESS,
     });
 
-    return { message: 'Đổi mật khẩu thành công' };
+    return { message: 'Đổi mật khẩu thành công. Vui lòng đăng nhập lại.' };
   }
 
   /**

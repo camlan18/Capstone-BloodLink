@@ -44,6 +44,13 @@ describe('AUTH-001 AuthService.login', () => {
     expect(jwt.sign).toHaveBeenCalledWith({ sub: 1, email: 'member01@test.vn', role: 'USER', facility_id: null });
   });
 
+  it('UTCID01b embeds session id (sid) in JWT payload when created', async () => {
+    prisma.users.findFirst.mockResolvedValue(baseUser());
+    prisma.user_sessions.create.mockResolvedValue({ session_id: 99 });
+    await service.login({ identifier: 'member01@test.vn', password: 'Abc@123' } as any);
+    expect(jwt.sign).toHaveBeenCalledWith({ sub: 1, email: 'member01@test.vn', role: 'USER', facility_id: null, sid: 99 });
+  });
+
   it('UTCID02 login by username with metadata', async () => {
     prisma.users.findFirst.mockResolvedValue(baseUser());
     const res = await service.login({ identifier: 'member01', password: 'Abc@123' } as any, { ip_address: '1.2.3.4', device_info: 'Chrome' });

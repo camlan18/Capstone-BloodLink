@@ -30,6 +30,16 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       throw new UnauthorizedException('Tài khoản không tồn tại hoặc đã bị khóa');
     }
 
+    // Nếu token gắn với session_id (sid), đảm bảo phiên chưa bị thu hồi (VD: sau khi đổi/đặt lại mật khẩu hoặc đăng xuất)
+    if (payload.sid !== undefined) {
+      const session = await this.prisma.user_sessions.findUnique({
+        where: { session_id: payload.sid },
+      });
+      if (!session || session.revoked_at || (session.expires_at && new Date() > session.expires_at)) {
+        throw new UnauthorizedException('Phiên đăng nhập đã hết hạn hoặc đã bị thu hồi');
+      }
+    }
+
     // Gắn thông tin phân quyền chuẩn hóa vào req.user cho các Guard và Controller phía sau
     return {
       user_id: user.user_id,
